@@ -7,7 +7,7 @@ export function hashToken(token: string): string {
 }
 
 export function newToken(): string {
-  return randomBytes(32).toString("hex");
+  return randomBytes(16).toString("base64url");
 }
 
 export async function hashPassword(password: string): Promise<string> {
