@@ -25,14 +25,19 @@ export async function POST(req: Request) {
     );
   }
   await ensureAdminBootstrap(user.id);
+  const fresh = await prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { id: true, email: true, displayName: true, sessionVersion: true },
+  });
   await createSession({
-    userId: user.id,
-    email: user.email,
-    displayName: user.displayName,
+    userId: fresh.id,
+    email: fresh.email,
+    displayName: fresh.displayName,
+    sv: fresh.sessionVersion,
   });
   return NextResponse.json({
-    id: user.id,
-    email: user.email,
-    display_name: user.displayName,
+    id: fresh.id,
+    email: fresh.email,
+    display_name: fresh.displayName,
   });
 }

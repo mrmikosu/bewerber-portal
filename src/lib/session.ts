@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
 
 const COOKIE = "bp_session";
 
@@ -13,10 +14,16 @@ export type SessionPayload = {
   userId: string;
   email: string;
   displayName: string;
+  sv: number;
 };
 
 export async function createSession(payload: SessionPayload) {
-  const token = await new SignJWT(payload)
+  const token = await new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    displayName: payload.displayName,
+    sv: payload.sv,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("12h")
@@ -42,10 +49,18 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
+    const userId = String(payload.userId);
+    const sv = typeof payload.sv === "number" ? payload.sv : 0;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { sessionVersion: true, email: true, displayName: true },
+    });
+    if (!user || user.sessionVersion !== sv) return null;
     return {
-      userId: String(payload.userId),
-      email: String(payload.email),
-      displayName: String(payload.displayName),
+      userId,
+      email: user.email,
+      displayName: user.displayName,
+      sv,
     };
   } catch {
     return null;
