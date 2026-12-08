@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/session";
+import { hashPassword, verifyPassword } from "@/lib/crypto";
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
+  }
+  const body = await req.json().catch(() => ({}));
+  const currentPassword = String(body.current_password ?? "");
+  const newPassword = String(body.new_password ?? "");
+  if (newPassword.length < 12) {
+    return NextResponse.json(
+      { error: "Neues Passwort mindestens 12 Zeichen." },
+      { status: 400 },
+    );
+  }
+  const user = await prisma.user.findUnique({ where: { id: session.userId } });
+  if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
+    return NextResponse.json(
+      { error: "Aktuelles Passwort ist falsch." },
+      { status: 401 },
+    );
+  }
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(newPassword) },
+  });
+  return NextResponse.json({ message: "Passwort geändert." });
+}

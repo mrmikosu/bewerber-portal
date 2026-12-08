@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, createSession } from "@/lib/session";
-import { hashPassword, verifyPassword } from "@/lib/crypto";
 
 export async function GET() {
   const session = await getSession();
@@ -10,7 +9,7 @@ export async function GET() {
   }
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { email: true, displayName: true },
+    select: { email: true, displayName: true, isAdmin: true },
   });
   if (!user) {
     return NextResponse.json({ error: "Nutzer nicht gefunden" }, { status: 404 });
@@ -18,6 +17,7 @@ export async function GET() {
   return NextResponse.json({
     email: user.email,
     display_name: user.displayName,
+    is_admin: user.isAdmin,
   });
 }
 
@@ -30,35 +30,41 @@ export async function PATCH(req: Request) {
   const body = await req.json().catch(() => ({}));
   const displayName =
     body.display_name !== undefined ? String(body.display_name ?? "").trim() : undefined;
-  const currentPassword =
-    body.current_password !== undefined ? String(body.current_password ?? "") : "";
-  const newPassword = body.new_password !== undefined ? String(body.new_password ?? "") : "";
+  const emailRaw =
+    body.email !== undefined ? String(body.email ?? "").trim().toLowerCase() : undefined;
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user) {
     return NextResponse.json({ error: "Nutzer nicht gefunden" }, { status: 404 });
   }
 
-  const data: { displayName?: string; passwordHash?: string } = {};
+  const data: {
+    displayName?: string;
+    email?: string;
+    emailVerifiedAt?: Date | null;
+  } = {};
 
   if (displayName !== undefined) {
     if (!displayName) {
       return NextResponse.json({ error: "Anzeigename darf nicht leer sein." }, { status: 400 });
     }
-    data.displayName = displayName;
+    if (displayName !== user.displayName) {
+      data.displayName = displayName;
+    }
   }
 
-  if (newPassword) {
-    if (newPassword.length < 12) {
-      return NextResponse.json(
-        { error: "Neues Passwort mindestens 12 Zeichen." },
-        { status: 400 },
-      );
+  if (emailRaw !== undefined) {
+    if (!emailRaw.includes("@")) {
+      return NextResponse.json({ error: "Ungültige E-Mail-Adresse." }, { status: 400 });
     }
-    if (!currentPassword || !(await verifyPassword(currentPassword, user.passwordHash))) {
-      return NextResponse.json({ error: "Aktuelles Passwort ist falsch." }, { status: 400 });
+    if (emailRaw !== user.email) {
+      const taken = await prisma.user.findUnique({ where: { email: emailRaw } });
+      if (taken) {
+        return NextResponse.json({ error: "E-Mail bereits vergeben." }, { status: 409 });
+      }
+      data.email = emailRaw;
+      data.emailVerifiedAt = null;
     }
-    data.passwordHash = await hashPassword(newPassword);
   }
 
   if (Object.keys(data).length === 0) {
@@ -68,11 +74,16 @@ export async function PATCH(req: Request) {
   const updated = await prisma.user.update({
     where: { id: user.id },
     data,
-    select: { id: true, email: true, displayName: true, sessionVersion: true },
+    select: {
+      id: true,
+      email: true,
+      displayName: true,
+      sessionVersion: true,
+      isAdmin: true,
+    },
   });
 
-  // Refresh session display name cookie payload when name changes
-  if (data.displayName) {
+  if (data.displayName !== undefined || data.email !== undefined) {
     await createSession({
       userId: updated.id,
       email: updated.email,
@@ -84,6 +95,7 @@ export async function PATCH(req: Request) {
   return NextResponse.json({
     email: updated.email,
     display_name: updated.displayName,
-    message: data.passwordHash ? "Gespeichert. Passwort wurde geändert." : "Gespeichert.",
+    is_admin: updated.isAdmin,
+    message: "Gespeichert.",
   });
 }
