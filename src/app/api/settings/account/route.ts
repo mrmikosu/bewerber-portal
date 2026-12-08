@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { AUTH_PUBLIC_ENABLED } from "@/lib/auth-access";
 import { getSession, createSession } from "@/lib/session";
 
 export async function GET() {
@@ -53,6 +54,8 @@ export async function PATCH(req: Request) {
     }
   }
 
+  let emailChangedUnderClosedAuth = false;
+
   if (emailRaw !== undefined) {
     if (!emailRaw.includes("@")) {
       return NextResponse.json({ error: "Ungültige E-Mail-Adresse." }, { status: 400 });
@@ -63,7 +66,11 @@ export async function PATCH(req: Request) {
         return NextResponse.json({ error: "E-Mail bereits vergeben." }, { status: 409 });
       }
       data.email = emailRaw;
-      data.emailVerifiedAt = null;
+      if (AUTH_PUBLIC_ENABLED) {
+        data.emailVerifiedAt = null;
+      } else {
+        emailChangedUnderClosedAuth = true;
+      }
     }
   }
 
@@ -96,6 +103,8 @@ export async function PATCH(req: Request) {
     email: updated.email,
     display_name: updated.displayName,
     is_admin: updated.isAdmin,
-    message: "Gespeichert.",
+    message: emailChangedUnderClosedAuth
+      ? "Gespeichert. E-Mail geändert (Verifizierung übersprungen — Auth geschlossen)."
+      : "Gespeichert.",
   });
 }

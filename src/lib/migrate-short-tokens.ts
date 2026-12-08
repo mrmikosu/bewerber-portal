@@ -42,8 +42,11 @@ export async function migrateShortTokens() {
       const htmlNew = path.join(root, `${next}.html`);
       const dirOld = path.join(root, oldTok);
       const dirNew = path.join(root, next);
-      if (await exists(htmlOld)) await rename(htmlOld, htmlNew);
-      else errors.push(`publication ${pub.id}: missing html ${oldTok}.html`);
+      if (!(await exists(htmlOld))) {
+        errors.push(`publication ${pub.id}: missing html ${oldTok}.html`);
+        continue;
+      }
+      await rename(htmlOld, htmlNew);
       if (await exists(dirOld)) await rename(dirOld, dirNew);
       await prisma.portfolioPublication.update({
         where: { id: pub.id },

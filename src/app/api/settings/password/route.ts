@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { createSession, getSession } from "@/lib/session";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 
 export async function POST(req: Request) {
@@ -24,9 +24,24 @@ export async function POST(req: Request) {
       { status: 401 },
     );
   }
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: await hashPassword(newPassword) },
+    data: {
+      passwordHash: await hashPassword(newPassword),
+      sessionVersion: { increment: 1 },
+    },
+    select: {
+      id: true,
+      email: true,
+      displayName: true,
+      sessionVersion: true,
+    },
+  });
+  await createSession({
+    userId: updated.id,
+    email: updated.email,
+    displayName: updated.displayName,
+    sv: updated.sessionVersion,
   });
   return NextResponse.json({ message: "Passwort geändert." });
 }
