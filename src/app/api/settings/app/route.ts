@@ -1,24 +1,26 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { isUserAdmin } from "@/lib/admin";
 import {
   getAppBaseUrl,
   normalizeBaseUrl,
   resolvePublicOrigin,
   setAppBaseUrl,
 } from "@/lib/app-config";
+import { getSession } from "@/lib/session";
 
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
   }
-  const stored = await getAppBaseUrl();
-  const effective = await resolvePublicOrigin(req);
-  const envDefault = (process.env.APP_URL ?? "").trim().replace(/\/$/, "") || null;
+  const isAdmin = await isUserAdmin(session.userId);
+  const base = (await getAppBaseUrl()) ?? "";
   return NextResponse.json({
-    public_base_url: stored ?? "",
-    effective_base_url: effective,
-    env_app_url: envDefault,
+    public_base_url: base,
+    base_url: base,
+    effective_base_url: await resolvePublicOrigin(req),
+    env_app_url: (process.env.APP_URL ?? "").trim().replace(/\/$/, "") || null,
+    is_admin: isAdmin,
   });
 }
 
@@ -26,6 +28,12 @@ export async function PATCH(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
+  }
+  if (!(await isUserAdmin(session.userId))) {
+    return NextResponse.json(
+      { error: "Nur Admins dürfen die Basis-URL ändern." },
+      { status: 403 },
+    );
   }
 
   const body = await req.json().catch(() => ({}));
