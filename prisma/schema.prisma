@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  displayName     String
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  profile         Profile?
+  verifyTokens    EmailVerificationToken[]
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Profile {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName      String
+  lastName       String
+  phone          String?
+  city           String?
+  street         String?
+  postalCode     String?
+  country        String?
+  shortBio       String?
+  linkedinUrl    String?
+  websiteUrl     String?
+  photoPath      String?
+  videoPath      String?
+  videoMime      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  careers        CareerEntry[]
+  publications   PortfolioPublication[]
+  shortCards     ShortCard[]
+}
+
+model CareerEntry {
+  id          String    @id @default(cuid())
+  profileId   String
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  employer    String
+  position    String
+  location    String?
+  startDate   String
+  endDate     String?
+  isCurrent   Boolean   @default(false)
+  description String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+}
+
+model PortfolioPublication {
+  id           String    @id @default(cuid())
+  profileId    String
+  profile      Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  status       String    @default("published")
+  snapshotJson String
+  publishedAt  DateTime  @default(now())
+  revokedAt    DateTime?
+  shortCards   ShortCard[]
+  pageSessions PageSession[]
+  qrCodes      QrCode[]
+}
+
+model ShortCard {
+  id             String                 @id @default(cuid())
+  profileId      String
+  profile        Profile                @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  publicationId  String?
+  publication    PortfolioPublication?  @relation(fields: [publicationId], references: [id])
+  title          String
+  contentJson    String
+  printSize      String                 @default("a6")
+  status         String                 @default("draft")
+  pdfPath        String?
+  qrCodeId       String?                @unique
+  qrCode         QrCode?                @relation(fields: [qrCodeId], references: [id])
+  generatedAt    DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model QrCode {
+  id             String                 @id @default(cuid())
+  publicationId  String
+  publication    PortfolioPublication   @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  tokenHash      String                 @unique
+  label          String
+  status         String                 @default("active")
+  svgPath        String?
+  createdAt      DateTime               @default(now())
+  shortCard      ShortCard?
+  scanEvents     ScanEvent[]
+  pageSessions   PageSession[]
+}
+
+model ScanEvent {
+  id        String   @id @default(cuid())
+  qrCodeId  String
+  qrCode    QrCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  occurredAt DateTime @default(now())
+  deviceType String?
+}
+
+model PageSession {
+  id              String                @id @default(cuid())
+  publicationId   String
+  publication     PortfolioPublication  @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  qrCodeId        String?
+  qrCode          QrCode?               @relation(fields: [qrCodeId], references: [id])
+  visitorHash     String
+  activeMs        Int                   @default(0)
+  startedAt       DateTime              @default(now())
+  lastSeenAt      DateTime              @default(now())
+  endedAt         DateTime?
+}
