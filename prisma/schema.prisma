@@ -13,10 +13,19 @@ model User {
   passwordHash    String
   displayName     String
   emailVerifiedAt DateTime?
+  isAdmin         Boolean   @default(false)
+  sessionVersion  Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   profile         Profile?
   verifyTokens    EmailVerificationToken[]
+}
+
+model AppSettings {
+  id              String   @id // always "default"
+  baseUrl         String?
+  updatedAt       DateTime @updatedAt
+  updatedByUserId String?
 }
 
 model EmailVerificationToken {
@@ -35,51 +44,99 @@ model Profile {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstName      String
   lastName       String
+  headline       String?
+  claimQuote     String?
+  skillsJson     String    @default("[]")
   phone          String?
   city           String?
   street         String?
   postalCode     String?
   country        String?
   shortBio       String?
+  miniBio        String?
   linkedinUrl    String?
   websiteUrl     String?
   photoPath      String?
   videoPath      String?
   videoMime      String?
+  qrStyleJson    String    @default("{}")
+  qrLogoPath     String?
+  publishTemplate     String @default("dark")
+  publishVideoCrt     Boolean @default(true)
+  publishSectionsJson String @default("[{\"id\":\"header\",\"enabled\":true},{\"id\":\"photo\",\"enabled\":true},{\"id\":\"bio\",\"enabled\":true},{\"id\":\"skills\",\"enabled\":true},{\"id\":\"career\",\"enabled\":true},{\"id\":\"references\",\"enabled\":true},{\"id\":\"video\",\"enabled\":true},{\"id\":\"documents\",\"enabled\":true},{\"id\":\"contact\",\"enabled\":true}]")
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   careers        CareerEntry[]
+  references     Reference[]
   publications   PortfolioPublication[]
   shortCards     ShortCard[]
+  documents      PortfolioDocument[]
+}
+
+model Reference {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  url       String?
+  logoPath  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+model PortfolioDocument {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title     String
+  filePath  String
+  mimeType  String   @default("application/pdf")
+  sizeBytes Int
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
 }
 
 model CareerEntry {
-  id          String    @id @default(cuid())
-  profileId   String
-  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  employer    String
-  position    String
-  location    String?
-  startDate   String
-  endDate     String?
-  isCurrent   Boolean   @default(false)
-  description String?
-  sortOrder   Int       @default(0)
-  createdAt   DateTime  @default(now())
+  id               String    @id @default(cuid())
+  profileId        String
+  profile          Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  kind             String    @default("job")
+  employer         String
+  position         String
+  location         String?
+  startDate        String
+  endDate          String?
+  isCurrent        Boolean   @default(false)
+  featured         Boolean   @default(false)
+  isHighestDegree  Boolean   @default(false)
+  description      String?
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+
+  @@index([profileId])
 }
 
 model PortfolioPublication {
-  id           String    @id @default(cuid())
-  profileId    String
-  profile      Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  tokenHash    String    @unique
-  status       String    @default("published")
-  snapshotJson String
-  publishedAt  DateTime  @default(now())
-  revokedAt    DateTime?
-  shortCards   ShortCard[]
-  pageSessions PageSession[]
-  qrCodes      QrCode[]
+  id             String          @id @default(cuid())
+  profileId      String
+  profile        Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tokenHash      String          @unique
+  publicToken    String?
+  status         String          @default("published")
+  snapshotJson   String
+  publishedAt    DateTime        @default(now())
+  revokedAt      DateTime?
+  shortCards     ShortCard[]
+  pageSessions   PageSession[]
+  qrCodes        QrCode[]
+  documentEvents DocumentEvent[]
+
+  @@index([profileId, status])
 }
 
 model ShortCard {
@@ -87,50 +144,90 @@ model ShortCard {
   profileId      String
   profile        Profile                @relation(fields: [profileId], references: [id], onDelete: Cascade)
   publicationId  String?
-  publication    PortfolioPublication?  @relation(fields: [publicationId], references: [id])
+  publication    PortfolioPublication?  @relation(fields: [publicationId], references: [id], onDelete: SetNull)
   title          String
-  contentJson    String
+  contentJson    String                 @default("{}")
   printSize      String                 @default("a6")
+  printLayout    String                 @default("a4_sheet")
+  printMode      String                 @default("color")
+  templateId     String                 @default("color_editorial")
+  quantity       Int                    @default(1)
+  showPhoto      Boolean                @default(true)
+  qrStyleJson    String?
+  qrLogoPath     String?
   status         String                 @default("draft")
   pdfPath        String?
-  qrCodeId       String?                @unique
-  qrCode         QrCode?                @relation(fields: [qrCodeId], references: [id])
   generatedAt    DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
+  qrCodes        QrCode[]
+
+  @@index([profileId])
 }
 
 model QrCode {
   id             String                 @id @default(cuid())
   publicationId  String
   publication    PortfolioPublication   @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  shortCardId    String?
+  shortCard      ShortCard?             @relation(fields: [shortCardId], references: [id], onDelete: SetNull)
   tokenHash      String                 @unique
+  copyCode       String?                @unique
+  copyIndex      Int?
   label          String
   status         String                 @default("active")
   svgPath        String?
+  recipientName  String?
+  givenAt        DateTime?
+  note           String?
   createdAt      DateTime               @default(now())
-  shortCard      ShortCard?
   scanEvents     ScanEvent[]
   pageSessions   PageSession[]
+  documentEvents DocumentEvent[]
+
+  @@index([publicationId])
+  @@index([shortCardId])
 }
 
 model ScanEvent {
-  id        String   @id @default(cuid())
-  qrCodeId  String
-  qrCode    QrCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  qrCodeId   String
+  qrCode     QrCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
   occurredAt DateTime @default(now())
   deviceType String?
+
+  @@index([qrCodeId])
 }
 
 model PageSession {
-  id              String                @id @default(cuid())
-  publicationId   String
-  publication     PortfolioPublication  @relation(fields: [publicationId], references: [id], onDelete: Cascade)
-  qrCodeId        String?
-  qrCode          QrCode?               @relation(fields: [qrCodeId], references: [id])
-  visitorHash     String
-  activeMs        Int                   @default(0)
-  startedAt       DateTime              @default(now())
-  lastSeenAt      DateTime              @default(now())
-  endedAt         DateTime?
+  id            String               @id @default(cuid())
+  publicationId String
+  publication   PortfolioPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  qrCodeId      String?
+  qrCode        QrCode?              @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  visitorHash   String
+  activeMs      Int                  @default(0)
+  startedAt     DateTime             @default(now())
+  lastSeenAt    DateTime             @default(now())
+  endedAt       DateTime?
+
+  @@index([publicationId])
+  @@index([qrCodeId])
+  @@index([visitorHash])
+}
+
+model DocumentEvent {
+  id            String               @id @default(cuid())
+  publicationId String
+  publication   PortfolioPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  qrCodeId      String?
+  qrCode        QrCode?              @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  docId         String
+  docTitle      String
+  disposition   String               @default("inline")
+  occurredAt    DateTime             @default(now())
+
+  @@index([publicationId])
+  @@index([qrCodeId])
+  @@index([docId])
 }
