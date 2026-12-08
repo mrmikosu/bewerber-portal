@@ -13,12 +13,13 @@ model User {
   passwordHash    String
   displayName     String
   emailVerifiedAt DateTime?
-  isAdmin         Boolean   @default(false)
-  sessionVersion  Int       @default(0)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  profile         Profile?
-  verifyTokens    EmailVerificationToken[]
+  isAdmin               Boolean   @default(false)
+  sessionVersion        Int       @default(0)
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  profile               Profile?
+  verifyTokens          EmailVerificationToken[]
 }
 
 model AppSettings {
