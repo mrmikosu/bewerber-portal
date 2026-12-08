@@ -58,7 +58,7 @@ export async function setAppBaseUrl(
 
 /**
  * Public origin for Mappe/QR links.
- * Priority: AppSettings.baseUrl → APP_URL → request origin → localhost.
+ * Priority: AppSettings.baseUrl → APP_URL → (TRUST_PROXY=1 ? forwarded) → request origin → localhost.
  */
 export async function resolvePublicOrigin(req?: Request): Promise<string> {
   const fromDb = await getAppBaseUrl();
@@ -71,6 +71,16 @@ export async function resolvePublicOrigin(req?: Request): Promise<string> {
   }
 
   if (req) {
+    if (process.env.TRUST_PROXY === "1") {
+      const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+      const host =
+        req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+        req.headers.get("host")?.trim();
+      if (proto && host && (proto === "http" || proto === "https")) {
+        const normalized = normalizeBaseUrl(`${proto}://${host}`);
+        if (normalized) return normalized;
+      }
+    }
     try {
       return new URL(req.url).origin;
     } catch {

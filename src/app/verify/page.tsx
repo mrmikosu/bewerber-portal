@@ -46,7 +46,7 @@ function VerifyInner() {
 
 export default function VerifyPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md items-center px-4">
+    <main id="inhalt" className="container flex min-h-screen max-w-md items-center py-[var(--s-6)]">
       <Suspense fallback={<p className="text-muted">Laden…</p>}>
         <VerifyInner />
       </Suspense>

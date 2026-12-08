@@ -54,6 +54,16 @@ export default function SettingsPage() {
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [backupFile, setBackupFile] = useState<File | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setHelpOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [helpOpen]);
 
   useEffect(() => {
     void (async () => {
@@ -329,6 +339,11 @@ export default function SettingsPage() {
         title="Einstellungen"
         tip="Konto, Passwort, öffentliche Basis-URL, Link-Migration und Sitzungen."
         description="Anzeigename, E-Mail, Passwort und die globale Basis-URL für Mappe- und QR-Links."
+        action={
+          <Button type="button" variant="secondary" onClick={() => setHelpOpen(true)}>
+            Bedienungsanleitung
+          </Button>
+        }
       />
 
       {loadErr ? (
@@ -337,160 +352,216 @@ export default function SettingsPage() {
         </p>
       ) : null}
 
-      <Card
-        id="hilfe"
-        title="Bedienungsanleitung"
-        tip="Gesamter Ablauf von Profil bis Analytics. Kurze „?“-Hinweise stehen zusätzlich an vielen Feldern."
-        description="So nutzen Sie das Bewerber-Portal von Anfang bis Ende. Überall sonst: kleines „?“ zeigt eine Kurzhilfe zum jeweiligen Feld."
-      >
-        <div className="max-w-3xl space-y-6 text-sm leading-relaxed text-muted">
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Empfohlener Ablauf</h3>
-            <ol className="list-decimal space-y-1.5 pl-5">
-              <li>
-                <Link href="/app/profil" className="font-medium text-accent underline-offset-2 hover:underline">
-                  Profil
-                </Link>{" "}
-                ausfüllen (Stammdaten, Foto, Video, Skills, Referenzen, Werdegang).
-              </li>
-              <li>
-                Unter{" "}
-                <Link href="/app/mappe/veroeffentlichen" className="font-medium text-accent underline-offset-2 hover:underline">
-                  Mappe → Veröffentlichen
-                </Link>{" "}
-                Layout, Abschnitte und PDFs wählen und veröffentlichen — Sie erhalten einen geheimen Live-Link.
-              </li>
-              <li>
-                Unter{" "}
-                <Link href="/app/kurzinfos" className="font-medium text-accent underline-offset-2 hover:underline">
-                  Druckkarten
-                </Link>{" "}
-                eine Serie erzeugen (Format, Menge, QR-Design). Jede Karte bekommt einen eigenen QR.
-              </li>
-              <li>
-                In der{" "}
-                <Link href="/app/qr" className="font-medium text-accent underline-offset-2 hover:underline">
-                  QR-Verwaltung
-                </Link>{" "}
-                Empfänger und Notizen pflegen, Codes pausieren wenn nötig.
-              </li>
-              <li>
-                Unter{" "}
-                <Link href="/app/analytics" className="font-medium text-accent underline-offset-2 hover:underline">
-                  Analytics
-                </Link>{" "}
-                Scans, Verweildauer und PDF-Aufrufe auswerten.
-              </li>
-            </ol>
-          </section>
+      {helpOpen ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-bg/80 p-4 backdrop-blur-sm sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="help-dialog-title"
+          onClick={() => setHelpOpen(false)}
+        >
+          <div
+            className="flex max-h-[min(88vh,720px)] w-full max-w-2xl flex-col rounded-[var(--r-lg)] border border-border bg-surface shadow-[var(--shadow-2)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+              <div>
+                <h2
+                  id="help-dialog-title"
+                  className="font-display text-xl font-semibold text-text"
+                >
+                  Bedienungsanleitung
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Ablauf von Profil bis Analytics. Überall sonst: kleines „?“ für Feldhilfe.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-muted transition hover:border-accent hover:text-text"
+                aria-label="Schließen"
+                onClick={() => setHelpOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-6 overflow-y-auto px-5 py-4 text-sm leading-relaxed text-muted">
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Empfohlener Ablauf</h3>
+                <ol className="list-decimal space-y-1.5 pl-5">
+                  <li>
+                    <Link
+                      href="/app/profil"
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      Profil
+                    </Link>{" "}
+                    ausfüllen (Stammdaten, Foto, Video, Skills, Referenzen, Werdegang).
+                  </li>
+                  <li>
+                    Unter{" "}
+                    <Link
+                      href="/app/mappe/veroeffentlichen"
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      Mappe → Veröffentlichen
+                    </Link>{" "}
+                    Layout, Abschnitte und PDFs wählen und veröffentlichen — Sie erhalten einen geheimen Live-Link.
+                  </li>
+                  <li>
+                    Unter{" "}
+                    <Link
+                      href="/app/kurzinfos"
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      Druckkarten
+                    </Link>{" "}
+                    eine Serie erzeugen (Format, Menge, QR-Design). Jede Karte bekommt einen eigenen QR.
+                  </li>
+                  <li>
+                    In der{" "}
+                    <Link
+                      href="/app/qr"
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      QR-Verwaltung
+                    </Link>{" "}
+                    Empfänger und Notizen pflegen, Codes pausieren wenn nötig.
+                  </li>
+                  <li>
+                    Unter{" "}
+                    <Link
+                      href="/app/analytics"
+                      className="font-medium text-accent underline-offset-2 hover:underline"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      Analytics
+                    </Link>{" "}
+                    Scans, Verweildauer und PDF-Aufrufe auswerten.
+                  </li>
+                </ol>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Übersicht</h3>
-            <p>
-              Dashboard mit Live-Link (falls veröffentlicht), Kennzahlen und Checkliste. Ausgangspunkt nach dem Login.
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Übersicht</h3>
+                <p>
+                  Dashboard mit Live-Link (falls veröffentlicht), Kennzahlen und Checkliste. Ausgangspunkt nach dem
+                  Login.
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Profil</h3>
-            <p>
-              Basis für Mappe und Druckkarten: Name, Kontakt, Headline, Kurzbio (Mappe), Mini-Bio (Druckkarten),
-              Skills, Foto, optional Video. Referenzen und Werdegang erscheinen in der Mappe; „Schwerpunkt“ und
-              „höchster Abschluss“ steuern Hervorhebung und Druckkarten-Fakten. Nach Änderungen Mappe erneut
-              veröffentlichen bzw. Druckkarten-Serie neu erzeugen, damit Inhalte aktuell sind.
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Profil</h3>
+                <p>
+                  Basis für Mappe und Druckkarten: Name, Kontakt, Headline, Kurzbio (Mappe), Mini-Bio (Druckkarten),
+                  Skills, Foto, optional Video. Referenzen und Werdegang erscheinen in der Mappe; „Schwerpunkt“ und
+                  „höchster Abschluss“ steuern Hervorhebung und Druckkarten-Fakten. Nach Änderungen Mappe erneut
+                  veröffentlichen bzw. Druckkarten-Serie neu erzeugen, damit Inhalte aktuell sind.
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Mappe</h3>
-            <p>
-              Die öffentliche Bewerbungsmappe ist ein Snapshot unter einer Token-URL (ohne Extra-Passwort). Unter
-              „Veröffentlichen“ wählen Sie Layout, sichtbare Abschnitte und PDF-Unterlagen. „Mappe aktualisieren“
-              behält denselben Link und alle gedruckten QR-Codes. „Neuen Link erzeugen“ macht alte URLs und
-              gedruckte QR ungültig. Video erscheint als CRT-Thumbnail oben rechts (Hover vergrößert, Start spielt ab).
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Mappe</h3>
+                <p>
+                  Die öffentliche Bewerbungsmappe ist ein Snapshot unter einer Token-URL (ohne Extra-Passwort). Unter
+                  „Veröffentlichen“ wählen Sie Layout, sichtbare Abschnitte und PDF-Unterlagen. „Mappe aktualisieren“
+                  behält denselben Link und alle gedruckten QR-Codes. „Neuen Link erzeugen“ macht alte URLs und
+                  gedruckte QR ungültig. Video erscheint als CRT-Thumbnail oben rechts (Hover vergrößert, Start spielt
+                  ab).
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Druckkarten</h3>
-            <p>
-              Voraussetzung: Mappe ist veröffentlicht. Inhalt kommt aus dem Profil. Wählen Sie Format
-              (Visitenkarte, A6, A5), Druckausgabe (A4-Sammelbogen oder Einzelseiten) und Exemplarzahl (1–25).
-              Jedes Exemplar erhält einen eigenen QR auf die Mappe. PDF inkl. Verteilblatt herunterladen und
-              ausdrucken. QR-Farben und Logo stellen Sie im QR-Designer der Serie ein.
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Druckkarten</h3>
+                <p>
+                  Voraussetzung: Mappe ist veröffentlicht. Inhalt kommt aus dem Profil. Wählen Sie Format
+                  (Visitenkarte, A6, A5), Druckausgabe (A4-Sammelbogen oder Einzelseiten) und Exemplarzahl (1–25).
+                  Jedes Exemplar erhält einen eigenen QR auf die Mappe. PDF inkl. Verteilblatt herunterladen und
+                  ausdrucken. QR-Farben und Logo stellen Sie im QR-Designer der Serie ein.
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">QR-Verwaltung</h3>
-            <p>
-              Alle Exemplare aus Druckkarten-Serien: Empfängername und Notiz eintragen, nach Code/Firma filtern,
-              Codes pausieren (keine neuen Scans) oder wieder aktivieren. Hilft, wer welche Karte erhalten hat.
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">QR-Verwaltung</h3>
+                <p>
+                  Alle Exemplare aus Druckkarten-Serien: Empfängername und Notiz eintragen, nach Code/Firma filtern,
+                  Codes pausieren (keine neuen Scans) oder wieder aktivieren. Hilft, wer welche Karte erhalten hat.
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Analytics</h3>
-            <p>
-              Misst QR-Scans (/q/…), Mappe-Besuche mit Verweildauer und PDF-Ansehen/Downloads — ohne Werbe-Cookies.
-              Auswertung nach Exemplar/Empfänger, Dokument und Gerätetyp.
-            </p>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Analytics</h3>
+                <p>
+                  Misst QR-Scans (/q/…), Mappe-Besuche mit Verweildauer und PDF-Ansehen/Downloads — ohne
+                  Werbe-Cookies. Auswertung nach Exemplar/Empfänger, Dokument und Gerätetyp.
+                </p>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Einstellungen (diese Seite)</h3>
-            <ul className="list-disc space-y-1.5 pl-5">
-              <li>
-                <span className="font-medium text-text">Konto:</span> Login-E-Mail und Anzeigename.
-              </li>
-              <li>
-                <span className="font-medium text-text">Passwort:</span> mindestens 12 Zeichen; aktuelles Passwort
-                erforderlich.
-              </li>
-              <li>
-                <span className="font-medium text-text">Basis-URL:</span> öffentliche Domain vor jedem /m/- und
-                /q/-Link
-                {isAdmin
-                  ? " (nur Admins speichern; leer = Fallback APP_URL/Server)."
-                  : " (nur lesbar; nur Admins ändern)."}
-              </li>
-              {isAdmin ? (
-                <li>
-                  <span className="font-medium text-text">Links kürzen:</span> einmalige Admin-Migration langer
-                  Mappe-Tokens. Alte lange URLs und gedruckte QR danach ungültig — Serien neu erzeugen.
-                </li>
-              ) : null}
-              <li>
-                <span className="font-medium text-text">Sitzung:</span> Abmelden = dieses Gerät; überall abmelden =
-                alle Logins beenden.
-              </li>
-            </ul>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Einstellungen</h3>
+                <ul className="list-disc space-y-1.5 pl-5">
+                  <li>
+                    <span className="font-medium text-text">Konto:</span> Login-E-Mail und Anzeigename.
+                  </li>
+                  <li>
+                    <span className="font-medium text-text">Passwort:</span> mindestens 12 Zeichen; aktuelles
+                    Passwort erforderlich.
+                  </li>
+                  <li>
+                    <span className="font-medium text-text">Basis-URL:</span> öffentliche Domain vor jedem /m/- und
+                    /q/-Link
+                    {isAdmin
+                      ? " (nur Admins speichern; leer = Fallback APP_URL/Server)."
+                      : " (nur lesbar; nur Admins ändern)."}
+                  </li>
+                  {isAdmin ? (
+                    <li>
+                      <span className="font-medium text-text">Links kürzen:</span> einmalige Admin-Migration
+                      langer Mappe-Tokens. Alte lange URLs und gedruckte QR danach ungültig — Serien neu erzeugen.
+                    </li>
+                  ) : null}
+                  <li>
+                    <span className="font-medium text-text">Onboarding:</span> geführte Einführung erneut starten.
+                  </li>
+                  <li>
+                    <span className="font-medium text-text">Backup:</span> Profil inkl. Medien herunterladen oder
+                    wiederherstellen (Mappe danach ggf. neu veröffentlichen).
+                  </li>
+                  <li>
+                    <span className="font-medium text-text">Sitzung:</span> Abmelden = dieses Gerät; überall
+                    abmelden = alle Logins beenden.
+                  </li>
+                </ul>
+              </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-semibold text-text">Hinweise</h3>
-            <ul className="list-disc space-y-1.5 pl-5">
-              <li>
-                Kleine „?“-Icons erklären einzelne Felder und Karten — Maus darüber oder Tippen/Fokus.
-              </li>
-              <li>
-                Der Mappe-Link ist geheim; teilen Sie ihn nur gezielt. QR-Codes auf Druckkarten führen dorthin.
-              </li>
-              <li>
-                Profiländerungen wirken in der Live-Mappe erst nach erneutem Veröffentlichen; auf Druckkarten erst
-                nach neuer Serie.
-              </li>
-              <li>
-                Die geführte Einführung können Sie unten unter „Onboarding“ jederzeit erneut starten.
-              </li>
-              <li>
-                Unter „Backup“ laden Sie Ihr Profil (inkl. Medien) herunter oder stellen es wieder her — die Live-Mappe
-                bleibt unverändert, bis Sie neu veröffentlichen.
-              </li>
-            </ul>
-          </section>
+              <section className="space-y-2">
+                <h3 className="text-base font-semibold text-text">Hinweise</h3>
+                <ul className="list-disc space-y-1.5 pl-5">
+                  <li>
+                    Kleine „?“-Icons erklären einzelne Felder und Karten — Maus darüber oder Tippen/Fokus.
+                  </li>
+                  <li>
+                    Der Mappe-Link ist geheim; teilen Sie ihn nur gezielt. QR-Codes auf Druckkarten führen dorthin.
+                  </li>
+                  <li>
+                    Profiländerungen wirken in der Live-Mappe erst nach erneutem Veröffentlichen; auf Druckkarten
+                    erst nach neuer Serie.
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <div className="border-t border-border px-5 py-3">
+              <Button type="button" variant="secondary" onClick={() => setHelpOpen(false)}>
+                Schließen
+              </Button>
+            </div>
+          </div>
         </div>
-      </Card>
+      ) : null}
 
       <Card
         title="Onboarding"

@@ -14,7 +14,7 @@ Standalone Next.js webapp for applicants: register/login, profile (CV/career/pho
 ## Surfaces
 
 - `/register`, `/login`, `/verify`
-- Authenticated: `/app/profil`, `/app/mappe`, `/app/kurzinfos`, `/app/video`, `/app/analytics`
+- Authenticated: `/app/profil` (inkl. Video), `/app/mappe`, `/app/kurzinfos`, `/app/analytics`
 - Public: `/m/[token]`, `/q/[token]` (redirect to mappe with `?qr=`)
 
 ## Data (Prisma)

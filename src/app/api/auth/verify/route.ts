@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hashToken } from "@/lib/crypto";
+import {
+  clientIpFromRequest,
+  rateLimit,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
 
 export async function GET(req: Request) {
+  const limited = rateLimit(`auth:verify:${clientIpFromRequest(req)}`, 30, 15 * 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSec);
   const token = new URL(req.url).searchParams.get("token") ?? "";
   if (token.length < 16) {
     return NextResponse.json({ error: "Ungültiger Token" }, { status: 400 });

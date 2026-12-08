@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { readFile } from "fs/promises";
 import { getSession } from "@/lib/session";
 import { requireProfile } from "@/lib/profile";
 import { prisma } from "@/lib/db";
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/** Redirects to QR management filtered by this Kurzinfo series. */
 export async function GET(_req: Request, ctx: Ctx) {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -13,13 +13,12 @@ export async function GET(_req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const card = await prisma.shortCard.findFirst({
     where: { id, profileId: profile.id },
-    include: { qrCode: true },
+    include: { _count: { select: { qrCodes: true } } },
   });
-  if (!card?.qrCode?.svgPath) {
-    return NextResponse.json({ error: "Noch nicht generiert" }, { status: 400 });
-  }
-  const bytes = await readFile(card.qrCode.svgPath);
-  return new NextResponse(bytes, {
-    headers: { "content-type": "image/svg+xml" },
+  if (!card) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({
+    short_card_id: card.id,
+    qr_count: card._count.qrCodes,
+    manage_url: `/app/qr?serie=${card.id}`,
   });
 }

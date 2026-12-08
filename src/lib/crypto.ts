@@ -1,9 +1,18 @@
 import { createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 
+/** TOKEN_PEPPER → SESSION_SECRET; production fails closed without either. */
+function tokenPepper(): string {
+  const pepper = process.env.TOKEN_PEPPER || process.env.SESSION_SECRET;
+  if (pepper) return pepper;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("TOKEN_PEPPER or SESSION_SECRET required in production");
+  }
+  return "dev";
+}
+
 export function hashToken(token: string): string {
-  const pepper = process.env.SESSION_SECRET ?? "dev";
-  return createHash("sha256").update(`${pepper}|${token}`).digest("hex");
+  return createHash("sha256").update(`${tokenPepper()}|${token}`).digest("hex");
 }
 
 export function newToken(): string {

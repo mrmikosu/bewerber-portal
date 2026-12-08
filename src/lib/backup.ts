@@ -3,7 +3,12 @@ import path from "path";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
 import { prisma } from "@/lib/db";
 import { newToken } from "@/lib/crypto";
-import { safeUnlink } from "@/lib/safe-media";
+import {
+  resolveProfileOwnedPath,
+  resolveUploadsPath,
+  safeUnlink,
+  toProfileRelative,
+} from "@/lib/safe-media";
 
 export const BACKUP_FORMAT = "bewerber-portal-profile-backup";
 export const BACKUP_VERSION = 1;
@@ -97,10 +102,17 @@ function extOf(filePath: string, fallback: string) {
   return e || fallback;
 }
 
-async function tryRead(filePath: string | null | undefined): Promise<Uint8Array | null> {
+async function tryRead(
+  filePath: string | null | undefined,
+  profileId?: string,
+): Promise<Uint8Array | null> {
   if (!filePath) return null;
+  const resolved = profileId
+    ? resolveProfileOwnedPath(profileId, filePath)
+    : resolveUploadsPath(filePath);
+  if (!resolved) return null;
   try {
-    const buf = await readFile(filePath);
+    const buf = await readFile(resolved);
     return new Uint8Array(buf);
   } catch {
     return null;
@@ -125,7 +137,7 @@ export async function exportProfileBackup(profileId: string): Promise<{
   const warnings: string[] = [];
 
   let photoZip: string | null = null;
-  const photoBytes = await tryRead(profile.photoPath);
+  const photoBytes = await tryRead(profile.photoPath, profileId);
   if (profile.photoPath && !photoBytes) {
     warnings.push("Foto-Datei fehlte und wurde weggelassen.");
   } else if (photoBytes) {
@@ -134,7 +146,7 @@ export async function exportProfileBackup(profileId: string): Promise<{
   }
 
   let videoZip: string | null = null;
-  const videoBytes = await tryRead(profile.videoPath);
+  const videoBytes = await tryRead(profile.videoPath, profileId);
   if (profile.videoPath && !videoBytes) {
     warnings.push("Video-Datei fehlte und wurde weggelassen.");
   } else if (videoBytes) {
@@ -143,7 +155,7 @@ export async function exportProfileBackup(profileId: string): Promise<{
   }
 
   let qrLogoZip: string | null = null;
-  const qrBytes = await tryRead(profile.qrLogoPath);
+  const qrBytes = await tryRead(profile.qrLogoPath, profileId);
   if (profile.qrLogoPath && !qrBytes) {
     warnings.push("QR-Logo fehlte und wurde weggelassen.");
   } else if (qrBytes) {
@@ -155,7 +167,7 @@ export async function exportProfileBackup(profileId: string): Promise<{
   for (const r of profile.references) {
     let logo: string | null = null;
     if (r.logoPath) {
-      const bytes = await tryRead(r.logoPath);
+      const bytes = await tryRead(r.logoPath, profileId);
       if (!bytes) {
         warnings.push(`Referenz-Logo für „${r.name}“ fehlte.`);
       } else {
@@ -174,7 +186,7 @@ export async function exportProfileBackup(profileId: string): Promise<{
 
   const documentsPayload: ProfileBackupJson["documents"] = [];
   for (const d of profile.documents) {
-    const bytes = await tryRead(d.filePath);
+    const bytes = await tryRead(d.filePath, profileId);
     if (!bytes) {
       warnings.push(`Dokument „${d.title}“ fehlte und wurde weggelassen.`);
       continue;
@@ -388,27 +400,30 @@ export async function previewOrImportBackup(opts: {
       const bytes = entries.get(payload.media.photo);
       if (bytes) {
         const ext = extOf(payload.media.photo, ".jpg");
-        newPhotoPath = path.join(uploadDir, `photo-${newToken().slice(0, 12)}${ext}`);
-        await writeFile(newPhotoPath, Buffer.from(bytes));
-        written.push(newPhotoPath);
+        const abs = path.join(uploadDir, `photo-${newToken().slice(0, 12)}${ext}`);
+        await writeFile(abs, Buffer.from(bytes));
+        written.push(abs);
+        newPhotoPath = toProfileRelative(opts.profileId, abs);
       }
     }
     if (payload.media?.video) {
       const bytes = entries.get(payload.media.video);
       if (bytes) {
         const ext = extOf(payload.media.video, ".mp4");
-        newVideoPath = path.join(uploadDir, `video-${newToken().slice(0, 12)}${ext}`);
-        await writeFile(newVideoPath, Buffer.from(bytes));
-        written.push(newVideoPath);
+        const abs = path.join(uploadDir, `video-${newToken().slice(0, 12)}${ext}`);
+        await writeFile(abs, Buffer.from(bytes));
+        written.push(abs);
+        newVideoPath = toProfileRelative(opts.profileId, abs);
       }
     }
     if (payload.media?.qrLogo) {
       const bytes = entries.get(payload.media.qrLogo);
       if (bytes) {
         const ext = extOf(payload.media.qrLogo, ".png");
-        newQrLogoPath = path.join(uploadDir, `qr-logo-${newToken().slice(0, 12)}${ext}`);
-        await writeFile(newQrLogoPath, Buffer.from(bytes));
-        written.push(newQrLogoPath);
+        const abs = path.join(uploadDir, `qr-logo-${newToken().slice(0, 12)}${ext}`);
+        await writeFile(abs, Buffer.from(bytes));
+        written.push(abs);
+        newQrLogoPath = toProfileRelative(opts.profileId, abs);
       }
     }
 
@@ -420,9 +435,10 @@ export async function previewOrImportBackup(opts: {
         const bytes = entries.get(r.logo);
         if (bytes) {
           const ext = extOf(r.logo, ".png");
-          logoPath = path.join(uploadDir, "refs", `ref-${newToken().slice(0, 12)}${ext}`);
-          await writeFile(logoPath, Buffer.from(bytes));
-          written.push(logoPath);
+          const abs = path.join(uploadDir, "refs", `ref-${newToken().slice(0, 12)}${ext}`);
+          await writeFile(abs, Buffer.from(bytes));
+          written.push(abs);
+          logoPath = toProfileRelative(opts.profileId, abs);
         }
       }
       refFiles.push({ logoPath, data: r });
@@ -432,10 +448,13 @@ export async function previewOrImportBackup(opts: {
     for (const d of payload.documents) {
       const bytes = entries.get(d.file);
       if (!bytes) continue;
-      const filePath = path.join(uploadDir, "docs", `doc-${newToken().slice(0, 12)}.pdf`);
-      await writeFile(filePath, Buffer.from(bytes));
-      written.push(filePath);
-      docFiles.push({ filePath, data: d });
+      const abs = path.join(uploadDir, "docs", `doc-${newToken().slice(0, 12)}.pdf`);
+      await writeFile(abs, Buffer.from(bytes));
+      written.push(abs);
+      docFiles.push({
+        filePath: toProfileRelative(opts.profileId, abs),
+        data: d,
+      });
     }
 
     const old = await prisma.profile.findUnique({
@@ -524,11 +543,15 @@ export async function previewOrImportBackup(opts: {
     });
 
     // Best-effort cleanup of previous media/docs/refs
-    await safeUnlink(old.photoPath);
-    await safeUnlink(old.videoPath);
-    await safeUnlink(old.qrLogoPath);
-    for (const r of old.references) await safeUnlink(r.logoPath);
-    for (const d of old.documents) await safeUnlink(d.filePath);
+    await safeUnlink(old.photoPath, { profileId: opts.profileId });
+    await safeUnlink(old.videoPath, { profileId: opts.profileId });
+    await safeUnlink(old.qrLogoPath, { profileId: opts.profileId });
+    for (const r of old.references) {
+      await safeUnlink(r.logoPath, { profileId: opts.profileId });
+    }
+    for (const d of old.documents) {
+      await safeUnlink(d.filePath, { profileId: opts.profileId });
+    }
 
     return { ...preview, ok: true };
   } catch (e) {

@@ -1,0 +1,11 @@
+User-agent: *
+Disallow: /app
+Disallow: /api
+Disallow: /m/
+Disallow: /q/
+Disallow: /login
+Disallow: /register
+Disallow: /verify
+Allow: /
+Allow: /impressum
+Allow: /datenschutz

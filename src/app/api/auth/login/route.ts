@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyPassword } from "@/lib/crypto";
 import { createSession } from "@/lib/session";
-import { AUTH_CLOSED_MESSAGE, AUTH_PUBLIC_ENABLED } from "@/lib/auth-access";
+import { AUTH_CLOSED_MESSAGE, AUTH_LOGIN_ENABLED } from "@/lib/auth-access";
 import { ensureAdminBootstrap } from "@/lib/admin";
+import {
+  clientIpFromRequest,
+  rateLimit,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
-  if (!AUTH_PUBLIC_ENABLED) {
+  if (!AUTH_LOGIN_ENABLED) {
     return NextResponse.json({ error: AUTH_CLOSED_MESSAGE }, { status: 403 });
   }
+  const limited = rateLimit(`auth:login:${clientIpFromRequest(req)}`, 20, 15 * 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSec);
   const body = await req.json();
   const email = String(body.email ?? "")
     .trim()
