@@ -38,8 +38,10 @@ yarn-error.log*
 
 # uploads & local db
 /uploads
-/prisma/*.db
-/prisma/*.db-journal
+*.db
+*.db-journal
+/prisma/**/*.db
+/prisma/**/*.db-journal
 
 # vercel
 .vercel
