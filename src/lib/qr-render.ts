@@ -118,6 +118,19 @@ export async function renderStyledQr(
   if (typeof svg !== "string") {
     throw new Error("QR SVG render failed");
   }
-  const png = await sharp(Buffer.from(svg)).png().toBuffer();
-  return { svg, png };
+  try {
+    const png = await sharp(Buffer.from(svg), { density: 150 }).png().toBuffer();
+    return { svg, png };
+  } catch {
+    // Some hosts lack SVG→raster via sharp/libvips; fall back to plain QR PNG.
+    const QRCode = (await import("qrcode")).default;
+    const png = await QRCode.toBuffer(data, {
+      type: "png",
+      width: size,
+      margin: 2,
+      errorCorrectionLevel: "H",
+      color: { dark: style.fg, light: style.bg },
+    });
+    return { svg, png };
+  }
 }

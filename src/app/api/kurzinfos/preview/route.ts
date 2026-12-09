@@ -70,56 +70,64 @@ export async function POST(req: Request) {
   );
   const qrLogoPath = safeCustomLogo ?? resolveProfileOwnedPath(profile.id, profile.qrLogoPath);
 
-  const { png } = await renderStyledQr(
-    "https://preview.local/mappe",
-    style,
-    {
-      photoPath: resolveProfileOwnedPath(profile.id, profile.photoPath),
-      qrLogoPath,
-    },
-  );
-
-  if (wantPng) {
-    const previewPng = await buildPreviewPng(
-      content.title,
-      content.subtitle ?? "",
-      png,
+  try {
+    const { png } = await renderStyledQr(
+      "https://preview.local/mappe",
+      style,
+      {
+        photoPath: resolveProfileOwnedPath(profile.id, profile.photoPath),
+        qrLogoPath,
+      },
     );
-    return new NextResponse(new Uint8Array(previewPng), {
+
+    if (wantPng) {
+      const previewPng = await buildPreviewPng(
+        content.title,
+        content.subtitle ?? "",
+        png,
+      );
+      return new NextResponse(new Uint8Array(previewPng), {
+        headers: {
+          "content-type": "image/png",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+
+    const { bytes, truncated } = await buildKurzinfoPdf(
+      content.title,
+      content.body,
+      printSize,
+      templateId as KurzinfoTemplateId,
+      png,
+      "01-PREV",
+      content.subtitle,
+      {
+        degree: content.degree,
+        quote: content.quote,
+        bio: content.bio,
+        facts: content.facts,
+        contact: content.contact,
+        skills: content.skills,
+        photo: showPhoto
+          ? await loadProfilePhotoBytes(profile.id, profile.photoPath)
+          : undefined,
+      },
+    );
+    return new NextResponse(Buffer.from(bytes), {
       headers: {
-        "content-type": "image/png",
+        "content-type": "application/pdf",
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
+        ...(truncated ? { "x-pdf-truncated": "1" } : {}),
       },
     });
+  } catch (err) {
+    console.error("[kurzinfos/preview]", err);
+    return NextResponse.json(
+      { error: "Druckkarten-Vorschau konnte nicht erzeugt werden." },
+      { status: 500 },
+    );
   }
-
-  const { bytes, truncated } = await buildKurzinfoPdf(
-    content.title,
-    content.body,
-    printSize,
-    templateId as KurzinfoTemplateId,
-    png,
-    "01-PREV",
-    content.subtitle,
-    {
-      degree: content.degree,
-      quote: content.quote,
-      bio: content.bio,
-      facts: content.facts,
-      contact: content.contact,
-      skills: content.skills,
-      photo: showPhoto
-        ? await loadProfilePhotoBytes(profile.id, profile.photoPath)
-        : undefined,
-    },
-  );
-  return new NextResponse(Buffer.from(bytes), {
-    headers: {
-      "content-type": "application/pdf",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      ...(truncated ? { "x-pdf-truncated": "1" } : {}),
-    },
-  });
 }

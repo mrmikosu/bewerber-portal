@@ -74,6 +74,7 @@ export default function KurzinfosPage() {
   const [regenSeries, setRegenSeries] = useState<CardRow | null>(null);
   const [pdfTruncated, setPdfTruncated] = useState(false);
   const [previewIsPng, setPreviewIsPng] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const lastPreviewUrlRef = useRef<string | null>(null);
 
   const modeTemplates = useMemo(() => templatesForMode(printMode), [printMode]);
@@ -123,6 +124,7 @@ export default function KurzinfosPage() {
     const timer = setTimeout(() => {
       void (async () => {
         try {
+          setPreviewError(null);
           const preferPng =
             typeof window !== "undefined" &&
             window.matchMedia("(max-width: 720px)").matches;
@@ -140,7 +142,16 @@ export default function KurzinfosPage() {
               suppress_own_preview: true,
             }),
           });
-          if (!res.ok || cancelled) return;
+          if (cancelled) return;
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => null);
+            setPreviewError(
+              (errBody && typeof errBody.error === "string" && errBody.error) ||
+                `Vorschau fehlgeschlagen (${res.status})`,
+            );
+            setPreviewUrl(null);
+            return;
+          }
           setPdfTruncated(res.headers.get("x-pdf-truncated") === "1");
           setPreviewIsPng(
             preferPng || (res.headers.get("content-type") ?? "").includes("image/"),
@@ -152,7 +163,10 @@ export default function KurzinfosPage() {
           lastPreviewUrlRef.current = nextUrl;
           setPreviewUrl(nextUrl);
         } catch {
-          /* ignore */
+          if (!cancelled) {
+            setPreviewError("Vorschau konnte nicht geladen werden.");
+            setPreviewUrl(null);
+          }
         }
       })();
     }, 350);
@@ -572,10 +586,13 @@ export default function KurzinfosPage() {
                   rel="noopener noreferrer"
                   className="text-xs text-accent underline-offset-2 hover:underline"
                 >
-                  PDF-Vorschau öffnen ↗
+                  {previewIsPng ? "Bild öffnen ↗" : "PDF-Vorschau öffnen ↗"}
                 </a>
               ) : null}
             </div>
+            {previewError ? (
+              <StatusBanner tone="danger" message={previewError} />
+            ) : null}
             {previewUrl ? (
               previewIsPng ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -585,14 +602,21 @@ export default function KurzinfosPage() {
                   className="mx-auto h-auto max-h-[420px] w-full max-w-sm rounded-[var(--r-md)] border border-border bg-surface-2 object-contain"
                 />
               ) : (
-                <iframe
+                // No sandbox: browser PDF viewers break inside sandboxed iframes.
+                <object
                   title="Druckkarten-Vorschau"
-                  sandbox="allow-scripts allow-same-origin"
-                  src={previewUrl}
+                  data={previewUrl}
+                  type="application/pdf"
                   className="h-[420px] w-full rounded-[var(--r-md)] border border-border bg-surface-2"
-                />
+                >
+                  <iframe
+                    title="Druckkarten-Vorschau"
+                    src={previewUrl}
+                    className="h-[420px] w-full rounded-[var(--r-md)] border border-border bg-surface-2"
+                  />
+                </object>
               )
-            ) : (
+            ) : previewError ? null : (
               <Skeleton className="h-[420px] w-full" />
             )}
           </div>
