@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { verifyPassword } from "@/lib/crypto";
 import { createSession } from "@/lib/session";
 import { AUTH_CLOSED_MESSAGE, AUTH_LOGIN_ENABLED } from "@/lib/auth-access";
-import { ensureAdminBootstrap } from "@/lib/admin";
+import { ensureAdminBootstrap, provisionFirstUserIfEmpty } from "@/lib/admin";
 import {
   clientIpFromRequest,
   rateLimit,
@@ -21,8 +21,28 @@ export async function POST(req: Request) {
     .trim()
     .toLowerCase();
   const password = String(body.password ?? "");
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+
+  let user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    const bootstrapped = await provisionFirstUserIfEmpty({ email, password });
+    if (!bootstrapped) {
+      return NextResponse.json({ error: "Ungültige Zugangsdaten" }, { status: 401 });
+    }
+    await createSession({
+      userId: bootstrapped.id,
+      email: bootstrapped.email,
+      displayName: bootstrapped.displayName,
+      sv: bootstrapped.sessionVersion,
+    });
+    return NextResponse.json({
+      id: bootstrapped.id,
+      email: bootstrapped.email,
+      display_name: bootstrapped.displayName,
+      bootstrapped: true,
+    });
+  }
+
+  if (!(await verifyPassword(password, user.passwordHash))) {
     return NextResponse.json({ error: "Ungültige Zugangsdaten" }, { status: 401 });
   }
   if (!user.emailVerifiedAt) {
