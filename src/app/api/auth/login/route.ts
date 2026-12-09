@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     .toLowerCase();
   const password = String(body.password ?? "");
 
-  let user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
     const bootstrapped = await provisionFirstUserIfEmpty({ email, password });
     if (!bootstrapped) {
